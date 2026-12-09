@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# Recordings never go into the repo.
+data/input/*
+data/output/*
+!data/input/.gitkeep
+!data/output/.gitkeep
+*.mef
+.DS_Store

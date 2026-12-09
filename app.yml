@@ -1,0 +1,49 @@
+schemaVersion: '1.0'
+application:
+  name: processor-mef-date-shift
+  description: Shift the dates in the header of a MEF 2 file so the recording starts on 2000-01-01, and write the copy into a folder named after its subject, session and sampling frequency. Header only for now - the data blocks and the block index still hold the real dates
+  type: processor
+runtime:
+  # The file is copied once, in 8 MB pieces, so memory stays flat whatever its size.
+  cpu: 1024
+  memory: 2048
+  computeTypes:
+    - standard
+parameters:
+  # Defaults are non-empty on purpose: a param with an empty default shows up
+  # as required in the run form. "auto" means "work it out from the file".
+  - name: START_DATE
+    type: string
+    required: false
+    description: The date (UTC, YYYY-MM-DD) the recording starts on after the shift. The time of day stays. Ignored when OFFSET_DAYS is a number
+    defaultValue: '2000-01-01'
+  - name: OFFSET_DAYS
+    type: string
+    required: false
+    description: A whole number of days to shift by (negative is earlier), or "auto" for whatever moves this file to START_DATE. Give the same number to every file of one recording when they do not all start on the same day
+    defaultValue: auto
+  - name: SUBJECT
+    type: string
+    required: false
+    description: The subject label for the output folder's name (EX01 or sub-EX01), or "auto" to read sub-<label> from the staged file's path. The run fails when it is "auto" and the path names no subject
+    defaultValue: auto
+  - name: SESSION
+    type: string
+    required: false
+    description: The session label for the output folder's name (postimplant or ses-postimplant), or "auto" to read ses-<label> from the staged file's path. Left out of the name when it is "auto" and the path names no session
+    defaultValue: auto
+  - name: TASK
+    type: string
+    required: false
+    description: The task label for the output folder's name
+    defaultValue: clinical
+# INPUT_DIR and OUTPUT_DIR come from the runner. Nothing here needs credentials.
+inputs:
+  - name: mef-file
+    dataType: application/octet-stream
+    required: true
+    description: One MEF 2 file (one channel), as the data-source staged it into INPUT_DIR. More than one is accepted and each is shifted on its own
+outputs:
+  - name: shifted-mef
+    dataType: application/octet-stream
+    description: The file under its own name, in a folder sub-<subject>_ses-<session>_task-<task>_recording-<rate>Hz_ieeg-mef, with the start and end time in its header shifted

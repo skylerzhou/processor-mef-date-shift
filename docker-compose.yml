@@ -1,0 +1,17 @@
+services:
+  processor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - dev.env
+    environment:
+      # Per-run parameters, e.g.  SUBJECT=EX01 SESSION=postimplant make run
+      START_DATE: "${START_DATE:-}"
+      OFFSET_DAYS: "${OFFSET_DAYS:-}"
+      SUBJECT: "${SUBJECT:-}"
+      SESSION: "${SESSION:-}"
+      TASK: "${TASK:-}"
+    volumes:
+      - ./data/input:/data/input:ro
+      - ./data/output:/data/output
