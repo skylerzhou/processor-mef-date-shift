@@ -1,7 +1,7 @@
 {
   "name": "mef-date-shift-test",
-  "summary": "Shift the header dates of one MEF 2 file and upload the copy into the dataset",
-  "description": "data-source -> processor-mef-date-shift -> Pennsieve Dataset target. Pick one .mef file; the copy with shifted header dates comes back in a folder sub-<subject>_ses-<session>_task-<task>_recording-<rate>Hz_ieeg-mef. Header only for now: the data blocks and the block index still hold the real dates. Replace organizationId and sourceUrl with yours before POSTing to /definitions.",
+  "summary": "Shift every date of one MEF 2 file and upload the copy into the dataset",
+  "description": "data-source -> processor-mef-date-shift -> Pennsieve Dataset target. Pick one .mef file; a copy with every time shifted (header, data blocks, block index) comes back in a folder sub-<subject>_ses-<session>_task-<task>_recording-<rate>Hz_ieeg-mef. Set the target's TARGET_FOLDER to the folder the original file is in. Replace organizationId with yours and tag with the release to run before POSTing to /definitions.",
   "organizationId": "<N:organization:...>",
   "processors": [
     {
@@ -12,15 +12,19 @@
       "id": "processor-mef-date-shift",
       "type": "processor",
       "sourceUrl": "https://github.com/skylerzhou/processor-mef-date-shift",
-      "tag": "v0.0.1",
+      "tag": "<release tag>",
       "computeType": "standard",
-      "dependsOn": ["mef-file"]
+      "dependsOn": [
+        "mef-file"
+      ]
     },
     {
       "id": "shifted-output",
       "type": "data-target",
       "targetType": "Pennsieve Dataset",
-      "dependsOn": ["processor-mef-date-shift"]
+      "dependsOn": [
+        "processor-mef-date-shift"
+      ]
     }
   ]
 }

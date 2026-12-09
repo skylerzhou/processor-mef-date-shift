@@ -11,17 +11,17 @@ in it is little-endian. A time is uUTC: microseconds since 1970-01-01 00:00 UTC.
     424-431    sampling frequency in Hz, a 64-bit float
     1020-1023  checksum of bytes 0-1019
 
-The checksum is the CRC-32 of the MEF library (polynomial 0xEB31D82E, start
-value 0xFFFFFFFF, nothing done to the result).
+The checksum is the MEF library's CRC-32 (see checksum.py).
 
-NOT handled yet: the same times are also at the start of every data block and
-in every entry of the block index at the end of the file. Shifting the header
-alone leaves the real dates there.
+The header is not the only place a recording's times are: every data block and
+every entry of the block index holds one too. mef_file.py shifts those.
 """
 
 import datetime
 import math
 import struct
+
+from processor.checksum import checksum
 
 HEADER_LENGTH = 1024
 DAY = 86_400_000_000                       # microseconds
@@ -29,32 +29,10 @@ EPOCH = datetime.datetime(1970, 1, 1)
 LATEST = 2 ** 63                           # a time has to stay below this: readers take it as a signed number
 
 START_AT, END_AT, FREQUENCY_AT, CHECKSUM_AT = 408, 416, 424, 1020
-_POLYNOMIAL = 0xEB31D82E
 
 
 class MefError(ValueError):
     """A file this processor can't shift. Its text says why."""
-
-
-def _checksum_table() -> tuple:
-    table = []
-    for byte in range(256):
-        value = byte
-        for _ in range(8):
-            value = (value >> 1) ^ _POLYNOMIAL if value & 1 else value >> 1
-        table.append(value)
-    return tuple(table)
-
-
-_TABLE = _checksum_table()
-
-
-def checksum(data: bytes) -> int:
-    """The MEF checksum of these bytes."""
-    value = 0xFFFFFFFF
-    for byte in data:
-        value = (value >> 8) ^ _TABLE[(value ^ byte) & 0xFF]
-    return value
 
 
 def check(header: bytes) -> None:

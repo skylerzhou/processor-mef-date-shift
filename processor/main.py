@@ -1,20 +1,20 @@
-"""processor-mef-date-shift: move the dates in a MEF 2 file's header.
+"""processor-mef-date-shift: move every date in a MEF 2 file.
 
 For every .mef file the data-source staged into INPUT_DIR (a run is meant to be
 given one), writes a copy to
 
     OUTPUT_DIR/sub-<subject>[_ses-<session>]_task-<task>_recording-<rate>Hz_ieeg-mef/<the file's name>
 
-with the start and end time in its header moved by a whole number of days, so
-the recording starts on START_DATE (2000-01-01 unless set) at the same time of
-day. <rate> is the sampling frequency in the file's header.
+with every time in it moved by the same whole number of days, so the recording
+starts on START_DATE (2000-01-01 unless set) at the same time of day. The times
+are in three places and all are moved: the header's start and end time, the
+start of every data block, and every entry of the block index. <rate> is the
+sampling frequency in the file's header.
 
-THIS VERSION SHIFTS THE HEADER ONLY. The time at the start of every data block
-and in every entry of the block index is still the real one, so the copy is
-NOT de-identified yet.
-
-Every run ends with the copies in OUTPUT_DIR or with exit code 1 and a one-line
-reason. See README.md for the parameters.
+A copy reaches OUTPUT_DIR only after it has been read back against the staged
+file: nothing differs but those times and their checksums, and no time of the
+original recording is left. Every run ends with the copies in OUTPUT_DIR or
+with exit code 1 and a one-line reason. See README.md for the parameters.
 """
 
 from __future__ import annotations
@@ -23,20 +23,18 @@ import datetime
 import logging
 import os
 import re
-import shutil
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from processor import mef_header
+from processor import mef_file, mef_header
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", stream=sys.stdout, force=True)
 log = logging.getLogger("mef-date-shift")
 
 AUTO = "auto"
 LABEL = re.compile(r"[A-Za-z0-9]+")
-COPY_CHUNK = 8 * 1024 * 1024
 
 
 class ShiftError(RuntimeError):
@@ -129,11 +127,12 @@ def offset_days(config: Config, header: bytes) -> int:
 
 
 def shift_file(source: Path, staged_path: str, config: Config, output_dir: Path) -> Path:
-    """Write the copy of one file with its header shifted. Returns the copy. Raises ShiftError or MefError."""
+    """Write the copy of one file with every time in it shifted, and check it. Returns the copy. Raises ShiftError or MefError."""
     size = source.stat().st_size
     with source.open("rb") as f:
         header = f.read(mef_header.HEADER_LENGTH)
-    mef_header.check(header)
+        mef_header.check(header)
+        mef_file.check(f, header)           # before anything is written: can all its times be shifted correctly?
     hz = mef_header.sampling_frequency(header)
     days = offset_days(config, header)
     new_header = mef_header.shifted(header, days)
@@ -142,28 +141,30 @@ def shift_file(source: Path, staged_path: str, config: Config, output_dir: Path)
     if target.exists():
         raise ShiftError(f"two staged files would be written to {target.relative_to(output_dir)}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    # Written under another name and then renamed, so the target is either not there or complete.
-    # The new header goes in first: the header's real date is at no moment in OUTPUT_DIR.
+    # Written under another name, checked, and only then given its own: the target is either not
+    # there or a copy that passed. The times are shifted as they are written, so no real date is
+    # at any moment in OUTPUT_DIR.
     part = target.with_name(target.name + ".part")
     try:
         with source.open("rb") as recording, part.open("wb") as copy:
             copy.write(new_header)
-            recording.seek(mef_header.HEADER_LENGTH)
-            shutil.copyfileobj(recording, copy, COPY_CHUNK)
-        with part.open("rb") as copy:
-            written = copy.read(mef_header.HEADER_LENGTH)
-        mef_header.check(written)
-        if written != new_header or part.stat().st_size != size:
-            raise ShiftError("the copy that was written is not the shifted file: its header or its size is wrong")
+            blocks = mef_file.shift_rest(recording, copy, header, days)
+        with source.open("rb") as recording, part.open("rb") as copy:
+            checked = mef_file.verify(recording, copy, header, days)
         os.replace(part, target)
     finally:
         part.unlink(missing_ok=True)
 
     # The offset is logged because files of one recording have to move by the same one (see README).
     # With the shifted date it gives the real date, so a run's log is as private as the recording.
-    log.info("  %g Hz, moved by %+d days; its header now says %s to %s UTC", hz, days,
-             mef_header.as_utc(mef_header.start_time(new_header)),
+    log.info("  %g Hz, moved by %+d days: its header, %d blocks and %d index entries", hz, days, blocks, blocks)
+    log.info("  its header now says %s to %s UTC", mef_header.as_utc(mef_header.start_time(new_header)),
              mef_header.as_utc(mef_header.end_time(new_header)) if mef_header.end_time(new_header) > 0 else "(no end time)")
+    log.info("  checked against the staged file: nothing differs but those times and their checksums, and no time "
+             "of the original recording is left (%d block checksums recomputed)", checked["checksums_recomputed"])
+    if checked["checksums_wrong_in_recording"]:
+        log.warning("  %d of the block checksums recomputed were already wrong in the staged file and are wrong in "
+                    "the copy; their times are shifted", checked["checksums_wrong_in_recording"])
     log.info("  -> %s (%d bytes)", target.relative_to(output_dir), size)
     return target
 
@@ -213,8 +214,6 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001: anything unexpected still has to end with exit code 1 and a reason
         log.exception("mef-date-shift failed: %s", e)
         return 1
-    log.warning("Only the HEADER dates were shifted. The data blocks and the block index of %s still hold the real "
-                "dates: not de-identified yet.", "this file" if len(written) == 1 else "these files")
     log.info("Done in %.1fs: %d file%s", time.time() - started, len(written), "" if len(written) == 1 else "s")
     return 0
 

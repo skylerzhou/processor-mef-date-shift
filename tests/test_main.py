@@ -5,7 +5,7 @@ import pytest
 from processor import main as processor_main
 from processor import mef_header
 from processor.main import Config, ShiftError, folder_name, run
-from tests.conftest import BODY, DAY, START, TO_2000, make_header, stage
+from tests.conftest import DAY, START, TO_2000, make_file, parts, stage
 
 NESTED = "primary/sub-EX01/ses-postimplant/ieeg/EEG EKG1-Ref.mef"
 FOLDER = "sub-EX01_ses-postimplant_task-clinical_recording-512Hz_ieeg-mef"
@@ -15,7 +15,7 @@ def config(dirs, **settings) -> Config:
     return Config(input_dir=str(dirs[0]), output_dir=str(dirs[1]), **settings)
 
 
-def test_shifts_the_header_into_the_named_folder(dirs):
+def test_shifts_every_time_into_the_named_folder(dirs):
     source = stage(dirs[0], NESTED)
     written = run(config(dirs))
     assert written == [dirs[1] / FOLDER / "EEG EKG1-Ref.mef"]
@@ -27,13 +27,41 @@ def test_shifts_the_header_into_the_named_folder(dirs):
     mef_header.check(header)
     assert mef_header.as_utc(mef_header.start_time(header)) == datetime.datetime(2000, 1, 1, 9, 30, 0)
     assert header[:408] == original[:408] and header[424:1020] == original[424:1020]
+    before, after = parts(original), parts(copy)
+    move = TO_2000 * DAY
+    assert after["end"] == before["end"] + move
+    assert after["block_times"] == [t + move for t in before["block_times"]]
+    assert after["index_times"] == [t + move for t in before["index_times"]]
+    assert all(after["block_checksums_right"])
 
 
-def test_everything_after_the_header_is_copied_as_it_is(dirs):
-    """This version shifts the header only: the block that follows still holds the real time."""
-    stage(dirs[0], NESTED)
+def test_the_samples_are_copied_as_they_are(dirs):
+    source = stage(dirs[0], NESTED)
     copy = run(config(dirs))[0].read_bytes()
-    assert copy[1024:] == BODY
+    assert parts(copy)["samples"] == parts(source.read_bytes())["samples"]
+    assert parts(copy)["table"] == parts(source.read_bytes())["table"]
+
+
+def test_a_file_whose_times_cant_all_be_shifted_fails_the_run_and_leaves_nothing(dirs):
+    data = bytearray(make_file())
+    data[1024] ^= 0xFF                                          # the first block's checksum
+    stage(dirs[0], NESTED, bytes(data))
+    with pytest.raises(ShiftError, match="1 of 1"):
+        run(config(dirs))
+    assert not any(dirs[1].iterdir())
+
+
+def test_a_copy_that_does_not_pass_the_check_is_not_left_in_the_output(dirs, monkeypatch):
+    stage(dirs[0], NESTED)
+
+    def header_only(recording, copy, header, days):             # as if the blocks had not been shifted
+        recording.seek(1024)
+        copy.write(recording.read())
+        return 0
+    monkeypatch.setattr(processor_main.mef_file, "shift_rest", header_only)
+    with pytest.raises(ShiftError, match="1 of 1"):
+        run(config(dirs))
+    assert not [p for p in dirs[1].rglob("*") if p.is_file()]
 
 
 def test_the_input_file_is_not_changed(dirs):
@@ -44,7 +72,7 @@ def test_the_input_file_is_not_changed(dirs):
 
 
 def test_folder_is_named_after_the_files_sampling_frequency(dirs):
-    stage(dirs[0], "sub-01/ses-02/a.mef", make_header(hz=1024.0))
+    stage(dirs[0], "sub-01/ses-02/a.mef", make_file(hz=1024.0))
     assert run(config(dirs))[0].parent.name == "sub-01_ses-02_task-clinical_recording-1024Hz_ieeg-mef"
 
 
@@ -95,13 +123,13 @@ def test_bad_shift_parameters_fail_the_run(dirs, settings):
 
 
 def test_a_file_already_on_the_start_date_is_refused(dirs):
-    stage(dirs[0], NESTED, make_header(start=START + TO_2000 * DAY))
+    stage(dirs[0], NESTED, make_file(start=START + TO_2000 * DAY))
     with pytest.raises(ShiftError):
         run(config(dirs))
 
 
 def test_a_file_that_is_not_mef_2_fails_the_run(dirs):
-    stage(dirs[0], NESTED, make_header(version=(3, 0)))
+    stage(dirs[0], NESTED, make_file(version=(3, 0)))
     with pytest.raises(ShiftError, match="1 of 1"):
         run(config(dirs))
     assert not any(dirs[1].iterdir())

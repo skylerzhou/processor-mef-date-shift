@@ -9,6 +9,36 @@ runtime:
   memory: 4096
   computeTypes:
     - standard
+# Each parameter reaches the app as the environment variable of its name. Every
+# one has a default, so none is required in the run form; "auto" means "work it
+# out from the file". Where the shifted folder is uploaded to is not a parameter
+# of the app: it is TARGET_FOLDER, a setting of the workflow's output.
+parameters:
+  - name: START_DATE
+    type: string
+    label: Start date
+    description: The date (UTC, YYYY-MM-DD) the recording starts on after the shift. The time of day stays. Ignored when OFFSET_DAYS is a number.
+    defaultValue: '2000-01-01'
+  - name: OFFSET_DAYS
+    type: string
+    label: Offset in days
+    description: A whole number of days to shift by (negative is earlier), or "auto" for whatever moves this file to START_DATE. Give every file of one subject the same number.
+    defaultValue: auto
+  - name: SUBJECT
+    type: string
+    label: Subject
+    description: The subject label for the output folder's name (EX01 or sub-EX01), or "auto" to read sub-<label> from the staged file's path. The run fails when it is "auto" and the path names no subject.
+    defaultValue: auto
+  - name: SESSION
+    type: string
+    label: Session
+    description: The session label for the output folder's name (postimplant or ses-postimplant), or "auto" to read ses-<label> from the staged file's path. Left out of the name when it is "auto" and the path names no session.
+    defaultValue: auto
+  - name: TASK
+    type: string
+    label: Task
+    description: The task label for the output folder's name.
+    defaultValue: clinical
 inputs:
   - name: data
 outputs:

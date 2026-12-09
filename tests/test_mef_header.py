@@ -4,17 +4,20 @@ import struct
 import pytest
 
 from processor import mef_header
+from processor.checksum import checksum
 from processor.mef_header import MefError
-from tests.conftest import DAY, END, START, TO_2000, make_header
+from tests.conftest import DAY, START, TO_2000, make_header
+
+END = START + 3 * DAY + 123_456
 
 
 def test_checksum_is_the_mef_crc():
     # CRC-32 with polynomial 0xEB31D82E, start value 0xFFFFFFFF, no final XOR, of the usual check string.
-    assert mef_header.checksum(b"123456789") == 0xD2C22F51
+    assert checksum(b"123456789") == 0xD2C22F51
 
 
 def test_reads_times_and_frequency():
-    header = make_header(hz=1024.0)
+    header = make_header(hz=1024.0, end=END)
     mef_header.check(header)
     assert mef_header.start_time(header) == START
     assert mef_header.end_time(header) == END
@@ -23,7 +26,7 @@ def test_reads_times_and_frequency():
 
 
 def test_shift_moves_both_times_by_whole_days_and_fixes_the_checksum():
-    header = make_header()
+    header = make_header(end=END)
     days = mef_header.days_to(header, datetime.date(2000, 1, 1))
     assert days == TO_2000
     new = mef_header.shifted(header, days)
@@ -76,3 +79,14 @@ def test_frequency_label(hz, label):
 def test_sampling_frequency_refuses(hz):
     with pytest.raises(MefError, match="sampling frequency"):
         mef_header.sampling_frequency(make_header(hz=hz))
+
+
+def test_shift_leaves_the_gmt_offset_and_the_time_of_day():
+    """The time zone field (bytes 836-839, a 32-bit float) is not a date and is not touched."""
+    header = bytearray(make_header())
+    struct.pack_into("<f", header, 836, -5.0)
+    struct.pack_into("<I", header, 1020, checksum(header[:1020]))
+    new = mef_header.shifted(bytes(header), TO_2000)
+    assert struct.unpack_from("<f", new, 836)[0] == -5.0
+    assert (mef_header.start_time(new) - START) % DAY == 0
+    assert (mef_header.end_time(new) - mef_header.end_time(bytes(header))) % DAY == 0
