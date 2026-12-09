@@ -154,6 +154,7 @@ processor/
   mef_file.py      the blocks and the block index: the check before, the shift, the check after
   checksum.py      the MEF checksum, and how a block's changes with its time
 tests/             synthetic files only, no real recording
+  make_fixture.py  writes one small synthetic .mef file: the tests' builder, and the release's sample input
 app.yml            manifest the platform reads: runtime, parameters, input/output
 workflows/         a workflow definition to register
 Dockerfile         python 3.12, nothing to install

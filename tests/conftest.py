@@ -11,47 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from processor import mef_header  # noqa: E402
 from processor.checksum import checksum  # noqa: E402
 
+from tests.make_fixture import BLOCK_HEADER, START, make_block, make_file  # noqa: E402,F401  (one builder, also the release's sample input)
+
 DAY = mef_header.DAY
-START = 1_434_533_400_000_000          # 2015-06-17 09:30:00 UTC. Made up for the tests, not taken from a recording
 TO_2000 = -5646                          # the days from START's date to 2000-01-01
-BLOCK_SECONDS = 10
-BLOCK_HEADER = 287
-
-
-def make_block(time: int, number: int) -> bytes:
-    """One data block with a right checksum: the 287-byte block header, then made-up compressed samples."""
-    samples = bytes((number * 31 + i * 7) % 251 for i in range(40 + 13 * number))
-    rest_of_header = bytes((number + i) % 256 for i in range(BLOCK_HEADER - 16))
-    body = struct.pack("<IQ", len(samples), time) + rest_of_header + samples
-    return struct.pack("<I", checksum(body)) + body
-
-
-def make_file(start: int = START, end: "int | None" = None, hz: float = 512.0, blocks: int = 6,
-              version: tuple = (2, 1), encrypted: int = 0, padding: bytes = b"") -> bytes:
-    """A whole MEF 2 file, as small as one can be: header, blocks, block index, discontinuity table.
-
-    The blocks are 10 seconds apart, with an hour's gap before block 3. `end` is the header's end
-    time: the end of the last block unless given. `padding` goes after the discontinuity table.
-    """
-    times = [start + (n * BLOCK_SECONDS + (3600 if n >= 3 else 0)) * 1_000_000 for n in range(blocks)]
-    data, index = b"", b""
-    for n, time in enumerate(times):
-        index += struct.pack("<QQQ", time, mef_header.HEADER_LENGTH + len(data), n * 5120)
-        data += make_block(time, n)
-    index_at = mef_header.HEADER_LENGTH + len(data)
-    gaps = [n for n in (0, 3) if n < blocks]
-    table = b"".join(struct.pack("<Q", n) for n in gaps)
-
-    header = bytearray(mef_header.HEADER_LENGTH)
-    header[161], header[163], header[164], header[165] = encrypted, 1, version[0], version[1]
-    struct.pack_into("<q", header, 368, blocks * 5120)
-    last = times[-1] + BLOCK_SECONDS * 1_000_000 if times else start
-    struct.pack_into("<qq", header, 408, start, last if end is None else end)
-    struct.pack_into("<d", header, 424, hz)
-    struct.pack_into("<QQH", header, 816, index_at if blocks else 0, blocks, BLOCK_HEADER)
-    struct.pack_into("<QQ", header, 840, index_at + len(index) if gaps else 0, len(gaps))
-    struct.pack_into("<I", header, 1020, checksum(header[:1020]))
-    return bytes(header) + data + index + table + padding
 
 
 def make_header(**settings) -> bytes:

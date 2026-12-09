@@ -43,3 +43,12 @@ inputs:
   - name: data
 outputs:
   - name: results
+# The sample run Pennsieve does for each release, for its release report: the
+# command writes a small synthetic .mef file (no recording is used), and the
+# release is run on it with every parameter at its default.
+review:
+  version: 1
+  generate:
+    # Runs from the repository root, in a Python 3.12 image with no network.
+    # Writes into $REVIEW_INPUT_DIR, laid out as the app reads INPUT_DIR.
+    command: python tests/make_fixture.py "$REVIEW_INPUT_DIR"
