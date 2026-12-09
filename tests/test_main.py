@@ -8,7 +8,7 @@ from processor.main import Config, ShiftError, folder_name, run
 from tests.conftest import DAY, START, TO_2000, make_file, parts, stage
 
 NESTED = "primary/sub-EX01/ses-postimplant/ieeg/EEG EKG1-Ref.mef"
-FOLDER = "sub-EX01_ses-postimplant_task-clinical_recording-512Hz_ieeg-mef"
+FOLDER = "sub-EX01_ses-postimplant_task-clinical_ieeg-mef"
 
 
 def config(dirs, **settings) -> Config:
@@ -71,9 +71,9 @@ def test_the_input_file_is_not_changed(dirs):
     assert source.read_bytes() == before
 
 
-def test_folder_is_named_after_the_files_sampling_frequency(dirs):
+def test_folder_name_does_not_depend_on_the_sampling_frequency(dirs):
     stage(dirs[0], "sub-01/ses-02/a.mef", make_file(hz=1024.0))
-    assert run(config(dirs))[0].parent.name == "sub-01_ses-02_task-clinical_recording-1024Hz_ieeg-mef"
+    assert run(config(dirs))[0].parent.name == "sub-01_ses-02_task-clinical_ieeg-mef"
 
 
 def test_a_flat_staged_file_needs_the_subject_parameter(dirs):
@@ -86,12 +86,12 @@ def test_a_flat_staged_file_needs_the_subject_parameter(dirs):
 
 
 def test_session_is_left_out_when_nothing_names_it():
-    assert folder_name(Config(subject="sub-01"), "a.mef", 512.0) == "sub-01_task-clinical_recording-512Hz_ieeg-mef"
+    assert folder_name(Config(subject="sub-01"), "a.mef") == "sub-01_task-clinical_ieeg-mef"
 
 
 def test_parameters_win_over_the_staged_path():
-    name = folder_name(Config(subject="A1", session="B2", task="rest"), NESTED, 512.0)
-    assert name == "sub-A1_ses-B2_task-rest_recording-512Hz_ieeg-mef"
+    name = folder_name(Config(subject="A1", session="B2", task="rest"), NESTED)
+    assert name == "sub-A1_ses-B2_task-rest_ieeg-mef"
 
 
 @pytest.mark.parametrize("settings, reason", [
@@ -100,12 +100,12 @@ def test_parameters_win_over_the_staged_path():
 ])
 def test_folder_name_refuses_labels_that_are_not_letters_and_digits(settings, reason):
     with pytest.raises(ShiftError, match=reason):
-        folder_name(Config(**settings), NESTED, 512.0)
+        folder_name(Config(**settings), NESTED)
 
 
 def test_two_subjects_in_the_staged_path_are_refused():
     with pytest.raises(ShiftError, match="more than one sub-"):
-        folder_name(Config(), "sub-01/sub-02_x.mef", 512.0)
+        folder_name(Config(), "sub-01/sub-02_x.mef")
 
 
 def test_offset_days_parameter_is_used_as_given(dirs):
@@ -158,4 +158,4 @@ def test_main_reads_the_environment_and_returns_the_exit_code(dirs, monkeypatch)
     monkeypatch.setenv("SUBJECT", "EX01")
     monkeypatch.setenv("SESSION", "")                           # an empty value is the default, "auto"
     assert processor_main.main() == 0
-    assert (dirs[1] / "sub-EX01_task-clinical_recording-512Hz_ieeg-mef" / "EEG EKG1-Ref.mef").is_file()
+    assert (dirs[1] / "sub-EX01_task-clinical_ieeg-mef" / "EEG EKG1-Ref.mef").is_file()

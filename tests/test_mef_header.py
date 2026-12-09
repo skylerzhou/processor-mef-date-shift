@@ -70,11 +70,6 @@ def test_version_2_0_is_read():
     mef_header.check(make_header(version=(2, 0)))
 
 
-@pytest.mark.parametrize("hz, label", [(512.0, "512Hz"), (1024.0, "1024Hz"), (499.907, "499p907Hz"), (0.5, "0p5Hz")])
-def test_frequency_label(hz, label):
-    assert mef_header.frequency_label(hz) == label
-
-
 @pytest.mark.parametrize("hz", [0.0, -5.0, float("nan"), float("inf")])
 def test_sampling_frequency_refuses(hz):
     with pytest.raises(MefError, match="sampling frequency"):

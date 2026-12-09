@@ -75,13 +75,6 @@ def sampling_frequency(header: bytes) -> float:
     return hz
 
 
-def frequency_label(hz: float) -> str:
-    """512.0 -> "512Hz". A frequency that is not whole keeps up to 3 decimals, with "p" for the point: 499.907 -> "499p907Hz"."""
-    if hz == int(hz):
-        return f"{int(hz)}Hz"
-    return f"{hz:.3f}".rstrip("0").replace(".", "p") + "Hz"
-
-
 def days_to(header: bytes, date: datetime.date) -> int:
     """The whole number of days that moves the recording's start (in UTC) to that date."""
     return (date - as_utc(start_time(header)).date()).days

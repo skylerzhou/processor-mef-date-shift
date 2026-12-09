@@ -3,13 +3,12 @@
 For every .mef file the data-source staged into INPUT_DIR (a run is meant to be
 given one), writes a copy to
 
-    OUTPUT_DIR/sub-<subject>[_ses-<session>]_task-<task>_recording-<rate>Hz_ieeg-mef/<the file's name>
+    OUTPUT_DIR/sub-<subject>[_ses-<session>]_task-<task>_ieeg-mef/<the file's name>
 
 with every time in it moved by the same whole number of days, so the recording
 starts on START_DATE (2000-01-01 unless set) at the same time of day. The times
 are in three places and all are moved: the header's start and end time, the
-start of every data block, and every entry of the block index. <rate> is the
-sampling frequency in the file's header.
+start of every data block, and every entry of the block index.
 
 A copy reaches OUTPUT_DIR only after it has been read back against the staged
 file: nothing differs but those times and their checksums, and no time of the
@@ -83,8 +82,8 @@ def _from_path(path: str, prefix: str) -> str:
     return found[0] if found else ""
 
 
-def folder_name(config: Config, staged_path: str, hz: float) -> str:
-    """sub-<subject>[_ses-<session>]_task-<task>_recording-<rate>Hz_ieeg-mef for one file.
+def folder_name(config: Config, staged_path: str) -> str:
+    """sub-<subject>[_ses-<session>]_task-<task>_ieeg-mef for one file.
 
     `staged_path` is the file's path inside INPUT_DIR. The subject and the session are the
     parameters when they are set, and are read from that path otherwise.
@@ -102,7 +101,7 @@ def folder_name(config: Config, staged_path: str, hz: float) -> str:
         session = _label(config.session, "ses-", "SESSION")
     task = _label(config.task, "task-", "TASK")
     parts = [f"sub-{subject}"] + ([f"ses-{session}"] if session else [])
-    return "_".join(parts + [f"task-{task}", f"recording-{mef_header.frequency_label(hz)}"]) + "_ieeg-mef"
+    return "_".join(parts + [f"task-{task}"]) + "_ieeg-mef"
 
 
 # --- one file -----------------------------------------------------------------------------------------
@@ -137,7 +136,7 @@ def shift_file(source: Path, staged_path: str, config: Config, output_dir: Path)
     days = offset_days(config, header)
     new_header = mef_header.shifted(header, days)
 
-    target = output_dir / folder_name(config, staged_path, hz) / source.name
+    target = output_dir / folder_name(config, staged_path) / source.name
     if target.exists():
         raise ShiftError(f"two staged files would be written to {target.relative_to(output_dir)}")
     target.parent.mkdir(parents=True, exist_ok=True)

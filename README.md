@@ -5,7 +5,7 @@ file per run.
 
 ```
 data ──▶ [ processor-mef-date-shift ] ──▶ Pennsieve Dataset
-          EEG EKG1-Ref.mef   →   sub-EX01_ses-postimplant_task-clinical_recording-512Hz_ieeg-mef/
+          EEG EKG1-Ref.mef   →   sub-EX01_ses-postimplant_task-clinical_ieeg-mef/
                                      EEG EKG1-Ref.mef      (every date shifted)
 ```
 
@@ -42,11 +42,7 @@ For the `.mef` file staged into `INPUT_DIR`:
    still within the original recording's own days. A copy that does not pass is
    deleted and the run fails.
 5. Puts the copy, under the file's own name, in
-   `OUTPUT_DIR/sub-<subject>[_ses-<session>]_task-<task>_recording-<rate>Hz_ieeg-mef/`.
-
-`<rate>` is the sampling frequency in the file's header: `512Hz`, `1024Hz`. A
-frequency that is not whole keeps up to three decimals with `p` for the point
-(`499p907Hz`), because a BIDS label may hold only letters and digits.
+   `OUTPUT_DIR/sub-<subject>[_ses-<session>]_task-<task>_ieeg-mef/`.
 
 More than one staged `.mef` file is accepted; each is shifted on its own. The run
 ends with every copy in `OUTPUT_DIR`, or with exit code 1 and the reason in the log.
@@ -103,7 +99,7 @@ folder's name:
 
 ```
 TARGET_FOLDER = primary/sub-EX01/ses-postimplant/ieeg
-result        = primary/sub-EX01/ses-postimplant/ieeg/sub-EX01_ses-postimplant_task-clinical_recording-512Hz_ieeg-mef/EEG EKG1-Ref.mef
+result        = primary/sub-EX01/ses-postimplant/ieeg/sub-EX01_ses-postimplant_task-clinical_ieeg-mef/EEG EKG1-Ref.mef
 ```
 
 The target keeps the processor's folder, so putting the new folder's name into

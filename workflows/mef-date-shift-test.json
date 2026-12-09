@@ -1,7 +1,7 @@
 {
   "name": "mef-date-shift-test",
   "summary": "Shift every date of one MEF 2 file and upload the copy into the dataset",
-  "description": "data-source -> processor-mef-date-shift -> Pennsieve Dataset target. Pick one .mef file; a copy with every time shifted (header, data blocks, block index) comes back in a folder sub-<subject>_ses-<session>_task-<task>_recording-<rate>Hz_ieeg-mef. Set the target's TARGET_FOLDER to the folder the original file is in. Replace organizationId with yours and tag with the release to run before POSTing to /definitions.",
+  "description": "data-source -> processor-mef-date-shift -> Pennsieve Dataset target. Pick one .mef file; a copy with every time shifted (header, data blocks, block index) comes back in a folder sub-<subject>_ses-<session>_task-<task>_ieeg-mef. Set the target's TARGET_FOLDER to the folder the original file is in. Replace organizationId with yours and tag with the release to run before POSTing to /definitions.",
   "organizationId": "<N:organization:...>",
   "processors": [
     {
